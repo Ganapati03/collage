@@ -1,0 +1,22 @@
+[
+  {
+    "language": "python",
+    "version": "3.10.0",
+    "code": "import sys\n\ninput_data = sys.stdin.read().split()\nif not input_data:\n    sys.exit()\n\nk = int(input_data[0])\narr = input_data[1:]\nn = len(arr)\n\nif n > 0:\n    k = k % n\n    ans = arr[-k:] + arr[:-k]\n    print(' '.join(ans))\n"
+  },
+  {
+    "language": "node",
+    "version": "18.15.0",
+    "code": "const fs = require('fs');\n\nconst input = fs.readFileSync(0, 'utf-8').trim().split(/\\s+/);\nif (input.length === 0 || input[0] === '') {\n    process.exit(0);\n}\n\nlet k = parseInt(input[0], 10);\nlet arr = input.slice(1);\nlet n = arr.length;\n\nif (n > 0) {\n    k = k % n;\n    let ans = arr.slice(-k).concat(arr.slice(0, -k));\n    console.log(ans.join(' '));\n}\n"
+  },
+  {
+    "language": "java",
+    "version": "15.0.2",
+    "code": "import java.io.*;\nimport java.util.*;\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        byte[] bytes = System.in.readAllBytes();\n        String input = new String(bytes).trim();\n        if (input.isEmpty()) return;\n        \n        String[] tokens = input.split(\"\\\\s+\");\n        if (tokens.length == 0) return;\n        \n        int k = Integer.parseInt(tokens[0]);\n        int n = tokens.length - 1;\n        if (n == 0) return;\n        \n        k = k % n;\n        \n        StringBuilder sb = new StringBuilder();\n        for (int i = n - k; i < n; i++) sb.append(tokens[i + 1]).append(\" \");\n        for (int i = 0; i < n - k; i++) sb.append(tokens[i + 1]).append(\" \");\n        \n        System.out.println(sb.toString().trim());\n    }\n}\n"
+  },
+  {
+    "language": "c++",
+    "version": "10.2.0",
+    "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    \n    vector<string> tokens;\n    string s;\n    while(cin >> s) {\n        tokens.push_back(s);\n    }\n    if (tokens.empty()) return 0;\n    \n    int k = stoi(tokens[0]);\n    int n = tokens.size() - 1;\n    if (n == 0) return 0;\n    \n    k = k % n;\n    \n    for (int i = n - k; i < n; i++) cout << tokens[i + 1] << \" \";\n    for (int i = 0; i < n - k; i++) cout << tokens[i + 1] << \" \";\n    \n    return 0;\n}\n"
+  }
+]
