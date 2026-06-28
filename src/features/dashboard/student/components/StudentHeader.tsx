@@ -1,10 +1,30 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import { Bell, Search, Menu, User } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 export const StudentHeader = () => {
+  const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated) {
+            setUser(data.user);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch user in header', error);
+      }
+    };
+    fetchUser();
+  }, []);
+
   return (
     <header className="h-16 bg-white border-b border-zinc-200 flex items-center justify-between px-6 sticky top-0 z-30">
       
@@ -34,11 +54,17 @@ export const StudentHeader = () => {
         
         <button className="flex items-center gap-3 hover:opacity-80 transition-opacity">
           <div className="hidden sm:block text-right">
-            <p className="text-sm font-semibold text-zinc-900 leading-none">John Doe</p>
-            <p className="text-xs text-zinc-500 mt-1">Computer Science, '25</p>
+            <p className="text-sm font-semibold text-zinc-900 leading-none">{user?.name || "Loading..."}</p>
+            {user?.department && (
+              <p className="text-xs text-zinc-500 mt-1">{user.department}, '{user.year?.slice(-2) || 'XX'}</p>
+            )}
           </div>
           <div className="w-10 h-10 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center overflow-hidden">
-            <User className="w-5 h-5 text-zinc-400" />
+            {user?.image ? (
+               <img src={user.image} alt="Profile" className="w-full h-full object-cover" />
+            ) : (
+               <User className="w-5 h-5 text-zinc-400" />
+            )}
           </div>
         </button>
       </div>

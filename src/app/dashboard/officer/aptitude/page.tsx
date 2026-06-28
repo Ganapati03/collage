@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Plus, Search, Loader2, Trash2, Edit2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Plus, Search, Loader2, Trash2, Edit2, AlertCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,7 +25,10 @@ export default function AdminAptitudeManagement() {
   
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   
   // Form State
   const [formData, setFormData] = useState({
@@ -65,14 +68,80 @@ export default function AdminAptitudeManagement() {
     setFormData(prev => ({ ...prev, options: newOptions }));
   };
 
+  const handleGenerateWithAI = async () => {
+    setIsGenerating(true);
+    try {
+      const res = await fetch("/api/officer/aptitude-questions/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: formData.title,
+          topic: formData.topic,
+          difficulty: formData.difficulty
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate question");
+      }
+
+      setFormData({
+        title: data.title || "",
+        topic: formData.topic,
+        difficulty: formData.difficulty,
+        options: data.options && data.options.length === 4 ? data.options : ["", "", "", ""],
+        correctOptionIndex: typeof data.correctOptionIndex === 'number' ? data.correctOptionIndex : 0,
+        explanation: data.explanation || ""
+      });
+      
+    } catch (error: any) {
+      console.error("AI Generation error:", error);
+      alert(error.message || "An error occurred while generating the question.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleEditClick = (question: Question) => {
+    setFormData({
+      title: question.title,
+      topic: question.topic,
+      options: question.options && question.options.length === 4 ? question.options : ['', '', '', ''],
+      correctOptionIndex: typeof question.correctOptionIndex === 'number' ? question.correctOptionIndex : 0,
+      explanation: question.explanation || '',
+      difficulty: question.difficulty
+    });
+    setEditingId(question._id);
+    setIsEditMode(true);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenCreateModal = () => {
+    setFormData({
+      title: '',
+      topic: 'Quantitative',
+      options: ['', '', '', ''],
+      correctOptionIndex: 0,
+      explanation: '',
+      difficulty: 'Medium'
+    });
+    setEditingId(null);
+    setIsEditMode(false);
+    setIsModalOpen(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     
     try {
-      const res = await fetch('/api/aptitude-questions', {
-        method: 'POST',
+      const url = isEditMode && editingId ? `/api/aptitude-questions/${editingId}` : '/api/aptitude-questions';
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
@@ -129,7 +198,7 @@ export default function AdminAptitudeManagement() {
           <p className="text-zinc-500 mt-1">Manage the database of questions used for student practice.</p>
         </div>
         <Button 
-            onClick={() => setIsModalOpen(true)}
+            onClick={handleOpenCreateModal}
             className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-12 px-6 rounded-xl shadow-sm"
         >
           <Plus className="w-5 h-5 mr-2" />
@@ -203,7 +272,10 @@ export default function AdminAptitudeManagement() {
                                     </span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
-                                    <button className="text-zinc-400 hover:text-blue-600 p-2 transition-colors">
+                                    <button 
+                                      onClick={() => handleEditClick(q)} 
+                                      className="text-zinc-400 hover:text-blue-600 p-2 transition-colors"
+                                    >
                                         <Edit2 className="w-4 h-4" />
                                     </button>
                                     <button onClick={() => handleDelete(q._id)} className="text-zinc-400 hover:text-rose-600 p-2 transition-colors ml-2">
@@ -224,10 +296,29 @@ export default function AdminAptitudeManagement() {
           <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
             
             <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between shrink-0">
-                <h3 className="text-lg font-bold text-zinc-900">Add New Question</h3>
-                <button onClick={() => setIsModalOpen(false)} className="text-zinc-400 hover:bg-zinc-100 p-2 rounded-full transition-colors">
-                    <XIcon className="w-5 h-5" />
-                </button>
+                <h3 className="text-lg font-bold text-zinc-900">
+                  {isEditMode ? "Edit Question" : "Add New Question"}
+                </h3>
+                <div className="flex items-center gap-3">
+                    {!isEditMode && (
+                    <Button 
+                        onClick={handleGenerateWithAI} 
+                        disabled={isGenerating}
+                        className="bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20 rounded-xl"
+                        size="sm"
+                    >
+                        {isGenerating ? (
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                            <Sparkles className="w-4 h-4 mr-2" />
+                        )}
+                        {isGenerating ? "Generating..." : "Generate with AI"}
+                    </Button>
+                    )}
+                    <button onClick={() => setIsModalOpen(false)} className="text-zinc-400 hover:bg-zinc-100 p-2 rounded-full transition-colors">
+                        <XIcon className="w-5 h-5" />
+                    </button>
+                </div>
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 hide-scrollbar">

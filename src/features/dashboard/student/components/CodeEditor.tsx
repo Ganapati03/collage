@@ -20,7 +20,39 @@ export function CodeEditor({ problem, onBack }: CodeEditorProps) {
   const [language, setLanguage] = useState('python');
   const [version, setVersion] = useState('*');
   const [runtimes, setRuntimes] = useState<any[]>([]);
-  const [code, setCode] = useState(STARTER_TEMPLATES['python'] || '// Write your code here');
+  const getInitialCode = (lang: string) => {
+      if (problem?.executionMode === 'FUNCTION' && problem?.metadata) {
+          const { functionName, parameters } = problem.metadata;
+          const paramStr = (parameters || []).map((p: any) => p.name).join(', ');
+          
+          if (lang === 'python' || lang === 'python3') {
+              return `def ${functionName}(${paramStr}):\n    # Write your code here\n    pass`;
+          } else if (lang === 'javascript' || lang === 'typescript' || lang === 'node') {
+              return `function ${functionName}(${paramStr}) {\n    // Write your code here\n    \n}`;
+          } else if (lang === 'java') {
+              const typedParams = (parameters || []).map((p: any) => `${p.type} ${p.name}`).join(', ');
+              return `class Solution {\n    public ${problem.metadata.returnType || 'void'} ${functionName}(${typedParams}) {\n        // Write your code here\n        \n    }\n}`;
+          } else if (lang === 'cpp' || lang === 'c++') {
+              const typedParams = (parameters || []).map((p: any) => `${p.type} ${p.name}`).join(', ');
+              return `class Solution {\npublic:\n    ${problem.metadata.returnType || 'void'} ${functionName}(${typedParams}) {\n        // Write your code here\n        \n    }\n};`;
+          } else if (lang === 'c') {
+              const typedParams = (parameters || []).map((p: any) => `${p.type} ${p.name}`).join(', ');
+              return `${problem.metadata.returnType || 'void'} ${functionName}(${typedParams}) {\n    // Write your code here\n    \n}`;
+          } else if (lang === 'mono' || lang === 'csharp') {
+              const typedParams = (parameters || []).map((p: any) => `${p.type} ${p.name}`).join(', ');
+              return `class Solution {\n    public ${problem.metadata.returnType || 'void'} ${functionName}(${typedParams}) {\n        // Write your code here\n        \n    }\n}`;
+          } else if (lang === 'go') {
+              const typedParams = (parameters || []).map((p: any) => `${p.name} ${p.type}`).join(', ');
+              return `func ${functionName}(${typedParams}) ${problem.metadata.returnType || ''} {\n    // Write your code here\n    \n}`;
+          } else if (lang === 'php') {
+              const typedParams = (parameters || []).map((p: any) => `$${p.name}`).join(', ');
+              return `class Solution {\n    function ${functionName}(${typedParams}) {\n        // Write your code here\n        \n    }\n}`;
+          }
+      }
+      return STARTER_TEMPLATES[lang as keyof typeof STARTER_TEMPLATES] || '// Write your code here';
+  };
+
+  const [code, setCode] = useState(getInitialCode('python'));
   const [output, setOutput] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [activeTab, setActiveTab] = useState('testcases');
@@ -40,7 +72,7 @@ export function CodeEditor({ problem, onBack }: CodeEditorProps) {
           } else if (data.runtimes.length > 0) {
             setLanguage(data.runtimes[0].language);
             setVersion(data.runtimes[0].version);
-            setCode(STARTER_TEMPLATES[data.runtimes[0].language] || '// Write your code here');
+            setCode(getInitialCode(data.runtimes[0].language));
           }
         }
       } catch (e) {
@@ -54,8 +86,7 @@ export function CodeEditor({ problem, onBack }: CodeEditorProps) {
       const [newLang, newVersion] = newLanguageValue.split('::');
       setLanguage(newLang);
       setVersion(newVersion);
-      const template = STARTER_TEMPLATES[newLang as keyof typeof STARTER_TEMPLATES] || '// Write your code here';
-      setCode(template);
+      setCode(getInitialCode(newLang));
   };
 
   const [testResults, setTestResults] = useState<any[]>([]);
@@ -65,74 +96,52 @@ export function CodeEditor({ problem, onBack }: CodeEditorProps) {
     setIsRunning(true);
     setActiveTab('testcases');
     setAllPassed(false);
-    
-    // Use AI-generated test cases if available, otherwise fall back to sample input
-    const casesToRun = problem?.testCases?.length > 0 
-        ? problem.testCases 
-        : [{ input: problem?.sampleInput || '', output: problem?.sampleOutput || '' }];
 
-    // HackerEarth style normalizer: strips array brackets, commas, quotes, and collapses spaces (preserves newlines)
-    const normalizeCP = (str: string) => {
-        if (!str) return '';
-        return str.replace(/[\[\],"']/g, ' ')
-                  .replace(/[^\S\r\n]+/g, ' ') // Collapse multiple spaces/tabs but NOT newlines
-                  .split('\n')
-                  .map(line => line.trim()) // Trim each line
-                  .join('\n')
-                  .trim();
-    };
+    const casesToRun = problem?.testCases?.length > 0
+      ? problem.testCases
+      : [{ input: problem?.sampleInput || '', output: problem?.sampleOutput || '' }];
 
     try {
-        const promises = casesToRun.map(async (testCase: any) => {
-            try {
-                const res = await fetch('/api/execute/run', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        language,
-                        version: version,
-                        source_code: code,
-                        stdin: normalizeCP(testCase.input) // Pass normalized space-separated input to stdin
-                    })
-                });
-                
-                if (!res.ok) {
-                    throw new Error(`Execution service returned status ${res.status}`);
-                }
-                
-                const data = await res.json();
-                const { stdout, stderr, compile_output, status } = data;
-                
-                const actualOutput = stdout?.trim() || '';
-                const expectedOutput = testCase.output?.trim() || '';
-                
-                // HackerEarth-style robust comparison
-                const actualNormalized = normalizeCP(actualOutput);
-                const expectedNormalized = normalizeCP(expectedOutput);
-                
-                // If output matches perfectly, pass it even if it timed out (due to slow Java JVM startup times on Docker)
-                const isCorrect = actualNormalized === expectedNormalized;
-                const passed = (status === 'success' || (status === 'timeout' && isCorrect && actualNormalized !== '')) && isCorrect;
-                
-                const combinedStderr = [compile_output, stderr].filter(Boolean).join('\n');
-                
-                return {
-                    input: testCase.input,
-                    expectedOutput,
-                    actualOutput,
-                    stderr: combinedStderr,
-                    status,
-                    passed
-                };
-            } catch (error: any) {
-                return {
-                    input: testCase.input,
-                    passed: false,
-                    status: 'execution_failed',
-                    stderr: error.message || 'Unknown error occurred'
-                };
-            }
-        });
+      const promises = casesToRun.map(async (testCase: any) => {
+        try {
+          const res = await fetch('/api/execute/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              problemId: problem?._id || problem?.id,
+              language,
+              version,
+              source_code: code,
+              stdin: testCase.input,
+              expectedOutput: testCase.output,
+              executionMode: problem?.executionMode,
+            }),
+          });
+
+          if (!res.ok) {
+            throw new Error(`Execution service returned status ${res.status}`);
+          }
+
+          const data = await res.json();
+          const passed = data.passed === true;
+
+          return {
+            input: testCase.input,
+            expectedOutput: data.expectedOutput ?? testCase.output?.trim() ?? '',
+            actualOutput: data.actualOutput ?? data.stdout?.trim() ?? '',
+            stderr: [data.compile_output, data.stderr].filter(Boolean).join('\n'),
+            status: data.status,
+            passed,
+          };
+        } catch (error: any) {
+          return {
+            input: testCase.input,
+            passed: false,
+            status: 'execution_failed',
+            stderr: error.message || 'Unknown error occurred',
+          };
+        }
+      });
 
         const executedResults = await Promise.all(promises);
         setTestResults(executedResults);

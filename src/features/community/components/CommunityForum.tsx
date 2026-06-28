@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from 'react';
-import { Search, MessageSquare, ArrowUp, ArrowDown, Share2, BadgeCheck, Flame, Hash, Plus, MoreHorizontal } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Search, MessageSquare, ArrowUp, ArrowDown, Share2, BadgeCheck, Flame, Hash, Plus, MoreHorizontal, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
 const CHANNELS = [
   { id: 'all', name: 'All Discussions', icon: Flame },
@@ -16,65 +18,82 @@ const CHANNELS = [
   { id: 'success-stories', name: 'Success Stories', icon: Hash }
 ];
 
-const MOCK_POSTS = [
-  {
-    id: '1',
-    channel: 'interview-prep',
-    author: {
-      name: 'Sarah Jenkins',
-      role: 'Software Engineer III @ Google',
-      image: 'https://i.pravatar.cc/150?img=1',
-      isAlumni: true,
-      verified: true
-    },
-    title: 'My Google L4 Interview Experience (Offer)',
-    content: "Hi everyone! I recently cleared the Google L4 interviews and wanted to share my experience. The process consisted of 1 phone screen and 4 onsite rounds (3 technical, 1 Googlyness).\n\nFor the technical rounds, focus heavily on Graphs and Dynamic Programming. I was asked a variation of Word Ladder and a complex scheduling problem...",
-    upvotes: 342,
-    comments: 45,
-    timestamp: '2 hours ago'
-  },
-  {
-    id: '2',
-    channel: 'referrals',
-    author: {
-      name: 'Rahul Sharma',
-      role: 'Data Scientist @ Amazon',
-      image: 'https://i.pravatar.cc/150?img=11',
-      isAlumni: true,
-      verified: true
-    },
-    title: 'Hiring SDE Interns for Summer 2027',
-    content: "My team at AWS is opening up 3 intern positions for the upcoming summer. We are looking for students strong in Python, SQL, and basic ML concepts. If you have a minimum CGPA of 8.0, drop your resume below and I can put in an internal referral.",
-    upvotes: 890,
-    comments: 124,
-    timestamp: '5 hours ago'
-  },
-  {
-    id: '3',
-    channel: 'general',
-    author: {
-      name: 'Vikram Singh',
-      role: 'Student (3rd Year CSE)',
-      image: 'https://i.pravatar.cc/150?img=12',
-      isAlumni: false,
-      verified: false
-    },
-    title: 'Should I focus on Next.js or stick to basic React?',
-    content: "I've built a few projects in plain React and I'm wondering if I should migrate them to Next.js before putting them on my resume. Do recruiters care about Next.js specifically for freshers?",
-    upvotes: 45,
-    comments: 12,
-    timestamp: '1 day ago'
-  }
-];
-
 export function CommunityForum() {
   const [activeChannel, setActiveChannel] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [posts, setPosts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // New Post State
+  const [isNewPostModalOpen, setIsNewPostModalOpen] = useState(false);
+  const [newPostTitle, setNewPostTitle] = useState('');
+  const [newPostContent, setNewPostContent] = useState('');
+  const [newPostChannel, setNewPostChannel] = useState('general');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const filteredPosts = MOCK_POSTS.filter(post => {
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  const fetchPosts = async () => {
+    try {
+      const res = await fetch('/api/community/posts');
+      if (res.ok) {
+        const data = await res.json();
+        setPosts(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch posts', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreatePost = async () => {
+    if (!newPostTitle || !newPostContent) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/community/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newPostTitle,
+          content: newPostContent,
+          channel: newPostChannel,
+        })
+      });
+      if (res.ok) {
+        setIsNewPostModalOpen(false);
+        setNewPostTitle('');
+        setNewPostContent('');
+        fetchPosts(); // Refresh list
+      }
+    } catch (error) {
+       console.error(error);
+       alert('Error creating post');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUpvote = async (id: string) => {
+     try {
+       const res = await fetch(`/api/community/posts/${id}/upvote`, {
+           method: 'PUT'
+       });
+       if (res.ok) {
+           const data = await res.json();
+           setPosts(prev => prev.map(p => p.id === id ? { ...p, upvotes: data.upvotes } : p));
+       }
+     } catch(e) {
+         console.error('Failed to upvote', e);
+     }
+  };
+
+  const filteredPosts = posts.filter(post => {
     const matchesChannel = activeChannel === 'all' || post.channel === activeChannel;
-    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          post.content.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = post.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          post.content?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesChannel && matchesSearch;
   });
 
@@ -83,7 +102,7 @@ export function CommunityForum() {
       
       {/* Left Sidebar - Channels */}
       <div className="w-full lg:w-64 shrink-0 flex flex-col gap-6">
-        <Button className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl h-12 shadow-sm font-bold text-base">
+        <Button onClick={() => setIsNewPostModalOpen(true)} className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl h-12 shadow-sm font-bold text-base">
           <Plus className="w-5 h-5 mr-2" /> New Post
         </Button>
 
@@ -129,7 +148,11 @@ export function CommunityForum() {
 
         {/* Posts List */}
         <div className="space-y-4">
-          {filteredPosts.length > 0 ? (
+          {loading ? (
+             <div className="flex items-center justify-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-rose-500" />
+            </div>
+          ) : filteredPosts.length > 0 ? (
             filteredPosts.map(post => (
               <Card key={post.id} className="bg-white border-zinc-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
                 
@@ -138,7 +161,7 @@ export function CommunityForum() {
                   <div className="flex items-center gap-3">
                     <Avatar className="w-10 h-10 shadow-sm border border-zinc-100">
                       <AvatarImage src={post.author.image} />
-                      <AvatarFallback>{post.author.name.charAt(0)}</AvatarFallback>
+                      <AvatarFallback>{post.author.name?.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div>
                       <div className="flex items-center gap-1.5">
@@ -150,7 +173,7 @@ export function CommunityForum() {
                           <Badge className="bg-rose-50 text-rose-700 hover:bg-rose-50 border-rose-200 ml-2 py-0 h-5 text-[10px] font-bold">ALUMNI</Badge>
                         )}
                       </div>
-                      <p className="text-xs text-zinc-500 font-medium">{post.author.role} &bull; {post.timestamp}</p>
+                      <p className="text-xs text-zinc-500 font-medium">{post.author.role} &bull; {new Date(post.timestamp).toLocaleDateString()}</p>
                     </div>
                   </div>
                   <button className="text-zinc-400 hover:text-zinc-600 transition-colors">
@@ -169,7 +192,7 @@ export function CommunityForum() {
                 {/* Post Actions */}
                 <div className="flex items-center gap-6 mt-6">
                   <div className="flex items-center bg-zinc-50 border border-zinc-200 rounded-full">
-                    <button className="p-2 text-zinc-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-l-full transition-colors group">
+                    <button onClick={() => handleUpvote(post.id)} className="p-2 text-zinc-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-l-full transition-colors group">
                       <ArrowUp className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform" />
                     </button>
                     <span className="px-2 text-sm font-bold text-zinc-700 min-w-[2.5rem] text-center">{post.upvotes}</span>
@@ -202,6 +225,69 @@ export function CommunityForum() {
           )}
         </div>
       </div>
+
+       {/* New Post Modal */}
+       {isNewPostModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-xl rounded-3xl shadow-xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-6 border-b border-zinc-100">
+              <h3 className="text-xl font-bold text-zinc-900">Create New Post</h3>
+              <button onClick={() => setIsNewPostModalOpen(false)} className="p-2 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 rounded-full transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-6">
+              
+              <div className="space-y-3">
+                <Label className="text-zinc-700 font-bold">Space</Label>
+                <div className="flex flex-wrap gap-2">
+                    {CHANNELS.filter(c => c.id !== 'all').map(c => (
+                        <button
+                            key={c.id}
+                            onClick={() => setNewPostChannel(c.id)}
+                            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                                newPostChannel === c.id 
+                                ? 'bg-zinc-900 text-white shadow-md' 
+                                : 'bg-zinc-50 border border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+                            }`}
+                        >
+                            {c.name}
+                        </button>
+                    ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-zinc-700 font-bold">Title</Label>
+                <Input 
+                  placeholder="What do you want to ask or share?" 
+                  className="h-12 bg-zinc-50 border-zinc-200 rounded-xl focus-visible:ring-rose-500"
+                  value={newPostTitle}
+                  onChange={e => setNewPostTitle(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-zinc-700 font-bold">Content</Label>
+                <Textarea 
+                  placeholder="Provide more details..." 
+                  className="min-h-[150px] bg-zinc-50 border-zinc-200 rounded-xl focus-visible:ring-rose-500 resize-none"
+                  value={newPostContent}
+                  onChange={e => setNewPostContent(e.target.value)}
+                />
+              </div>
+
+              <Button 
+                onClick={handleCreatePost} 
+                disabled={isSubmitting || !newPostTitle || !newPostContent}
+                className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl h-12 font-bold shadow-sm"
+              >
+                {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Post Discussion'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

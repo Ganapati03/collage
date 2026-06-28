@@ -1,0 +1,38 @@
+package main
+
+import (
+    "fmt"
+    "io/ioutil"
+    "os"
+    "strings"
+    "strconv"
+)
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
+
+// --- EXECUTION ---
+func main() {
+    bytes, _ := ioutil.ReadAll(os.Stdin)
+    allInput := string(bytes)
+    if len(strings.TrimSpace(allInput)) == 0 {
+        return
+    }
+
+    lines := strings.Split(strings.TrimSpace(allInput), "\n")
+    for i := range lines {
+        lines[i] = strings.TrimSpace(lines[i])
+    }
+
+    // --- PARSERS ---
+{{PARSERS}}
+
+    // --- FUNCTION CALL ---
+    result := {{FUNCTION_CALL}}
+
+    // --- SERIALIZERS ---
+{{SERIALIZERS}}
+}

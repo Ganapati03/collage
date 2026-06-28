@@ -36,7 +36,21 @@ export async function GET(request: Request) {
       .sort({ createdAt: -1 })
       .lean();
 
-    return NextResponse.json({ students }, { status: 200 });
+    // Fetch corresponding student profiles
+    const studentIds = students.map(s => s._id);
+    const StudentProfile = await import('@/models/StudentProfile').then(m => m.default);
+    const profiles = await StudentProfile.find({ user: { $in: studentIds } }).lean();
+
+    // Merge profiles with students
+    const studentsWithProfiles = students.map(student => {
+      const profile = profiles.find(p => p.user.toString() === student._id.toString());
+      return {
+        ...student,
+        profile: profile || null
+      };
+    });
+
+    return NextResponse.json({ students: studentsWithProfiles }, { status: 200 });
   } catch (error: any) {
     console.error("API Error in /api/officer/students:", error);
     return NextResponse.json({ error: error?.message || String(error) || "Unknown Error" }, { status: 500 });

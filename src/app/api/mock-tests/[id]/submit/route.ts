@@ -5,8 +5,9 @@ import connectDB from '@/lib/db';
 import MockTest from '@/models/MockTest';
 import MockTestResult from '@/models/MockTestResult';
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     // Authenticate
     const cookieStore = await cookies();
     const token = cookieStore.get('session')?.value;
@@ -31,7 +32,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     }
 
     await connectDB();
-    const test = await MockTest.findById(params.id);
+    const test = await MockTest.findById(id);
     
     if (!test) {
       return NextResponse.json({ error: 'Mock Test not found' }, { status: 404 });

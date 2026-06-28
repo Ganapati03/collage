@@ -1,0 +1,32 @@
+<?php
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
+
+// --- EXECUTION ---
+$input = file_get_contents("php://stdin");
+$input = trim($input);
+if ($input === "") {
+    exit(0);
+}
+
+$lines = explode("\n", $input);
+foreach ($lines as &$line) {
+    $line = trim($line);
+}
+unset($line);
+
+// --- PARSERS ---
+{{PARSERS}}
+
+// --- FUNCTION CALL ---
+$solution = new Solution();
+$result = $solution->{{FUNCTION_CALL}};
+
+// --- SERIALIZERS ---
+{{SERIALIZERS}}
+
+?>

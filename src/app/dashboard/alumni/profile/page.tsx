@@ -3,7 +3,7 @@
 import { AlumniProfileSection } from "@/features/profile/components/AlumniProfileSection";
 import { useRouter } from "next/navigation";
 
-export default function AlumniSettingsPage() {
+export default function AlumniProfilePage() {
   const router = useRouter();
 
   const handleBack = () => {

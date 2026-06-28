@@ -20,7 +20,22 @@ const codingQuestionSchema = new mongoose.Schema({
   constraints: { type: String },
   sampleInput: { type: String },
   sampleOutput: { type: String },
-  testCases: [testCaseSchema]
+  testCases: [testCaseSchema],
+  hiddenTestCases: [testCaseSchema],
+  executionMode: {
+    type: String,
+    enum: ['STDIN', 'FUNCTION'],
+    default: 'STDIN'
+  },
+  metadata: {
+    functionName: { type: String },
+    parameters: [{
+      name: { type: String },
+      type: { type: String }
+    }],
+    returnType: { type: String },
+    problemType: { type: String }
+  }
 }, { timestamps: true });
 
 if (mongoose.models.CodingQuestion) {

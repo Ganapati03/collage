@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import * as jose from 'jose';
 import connectDB from '@/lib/db';
 import SystemConfig from '@/models/SystemConfig';
+import { validateCodingQuestion, sanitizeCodingQuestion } from '@/services/judge/validate-problem';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
-    const { difficulty, topics } = await request.json();
+    const { title, difficulty, topics } = await request.json();
 
     await connectDB();
     const config = await SystemConfig.getSingleton();
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
     const prompt = `
 You are an expert computer science professor. Your task is to generate a high-quality data structures and algorithms coding problem.
+${title ? `The problem MUST be specifically about or named: "${title}". Build the problem around this exact concept.` : ''}
 ${difficulty ? `Difficulty should be: ${difficulty}.` : 'Choose a random difficulty.'}
 ${topics ? `Topics should cover: ${topics}.` : 'Choose random DSA topics.'}
 
@@ -54,13 +56,44 @@ The JSON object must match this exact structure:
   "constraints": "String - Important constraints (e.g., '1 <= nums.length <= 10^4'). Use newlines.",
   "sampleInput": "String - A sample standard input.",
   "sampleOutput": "String - The expected standard output for the sample input.",
+  "executionMode": "String - Must be EXACTLY 'FUNCTION' (You must generate problems in function mode).",
+  "metadata": {
+    "functionName": "String - e.g. twoSum",
+    "returnType": "String - e.g. int[]",
+    "problemType": "String - e.g. ARRAY or LINKED_LIST or FLOAT_TOLERANCE",
+    "parameters": [
+      {
+        "name": "String - e.g. nums",
+        "type": "String - e.g. int[]"
+      }
+    ]
+  },
   "testCases": [
     {
       "input": "String - Exact string passed to standard input (stdin).",
       "output": "String - Exact string expected from standard output (stdout)."
     }
+  ],
+  "hiddenTestCases": [
+    {
+      "input": "String - Exact string passed to standard input (stdin) for hidden evaluation.",
+      "output": "String - Exact string expected from standard output (stdout) for hidden evaluation."
+    }
   ]
 }
+
+CRITICAL RULES FOR FUNCTION MODE TEST CASES:
+1. testCases[].input MUST be one JSON value per line, one line per function parameter in order.
+   Example for twoSum(nums: int[], target: int):
+   input: "[2,7,11,15]\\n9"
+   output: "[0,1]"
+2. testCases[].output MUST be valid JSON matching the return type (e.g. "[0,1]" for int[], "42" for int, "\\"hello\\"" for string).
+3. NEVER put Java/C++/Python source code in input or output fields. No semicolons, no "return", no type declarations.
+4. Use compact JSON without spaces when possible: [0,1] not [0, 1] (both work but prefer compact).
+5. For int parameter use plain number on its own line: "9" or "42"
+6. For int[] use JSON array: "[1,2,3]"
+7. Provide at least 3 visible testCases and at least 2 hiddenTestCases.
+8. metadata.problemType should be "ARRAY" for array problems, "LINKED_LIST" for linked list problems.
 
 Ensure you provide at least 3 distinct test cases in the testCases array. They must be robust. Do not include markdown code blocks around the JSON.
     `.trim();
@@ -98,7 +131,16 @@ Ensure you provide at least 3 distinct test cases in the testCases array. They m
       return NextResponse.json({ error: 'AI returned malformed JSON.' }, { status: 500 });
     }
 
-    return NextResponse.json(parsedResult, { status: 200 });
+    const sanitized = sanitizeCodingQuestion(parsedResult);
+    const validation = validateCodingQuestion(sanitized);
+
+    return NextResponse.json({
+      ...sanitized,
+      _validation: {
+        valid: validation.valid,
+        issues: validation.issues,
+      },
+    }, { status: 200 });
 
   } catch (error: any) {
     console.error("AI Generation Route Error:", error);

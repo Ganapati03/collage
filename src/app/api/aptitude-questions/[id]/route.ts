@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import AptitudeQuestion from '@/models/AptitudeQuestion';
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     await connectDB();
-    const id = params.id;
+    const { id } = await context.params;
     
     if (!id) {
         return NextResponse.json({ error: 'Question ID is required' }, { status: 400 });
@@ -22,10 +22,10 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   }
 }
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
     try {
         await connectDB();
-        const id = params.id;
+        const { id } = await context.params;
         
         if (!id) {
             return NextResponse.json({ error: 'Question ID is required' }, { status: 400 });

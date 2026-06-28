@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
+
+// --- EXECUTION ---
+class Program {
+    static void Main() {
+        string allInput = Console.In.ReadToEnd();
+        if (string.IsNullOrWhiteSpace(allInput)) return;
+        
+        string[] lines = allInput.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0) return;
+
+        // --- PARSERS ---
+{{PARSERS}}
+
+        // --- FUNCTION CALL ---
+        Solution solution = new Solution();
+        var result = solution.{{FUNCTION_CALL}};
+        
+        // --- SERIALIZERS ---
+{{SERIALIZERS}}
+    }
+}

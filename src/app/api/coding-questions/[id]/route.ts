@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import CodingQuestion from '@/models/CodingQuestion';
+import { validateCodingQuestion, sanitizeCodingQuestion } from '@/services/judge/validate-problem';
 
 export async function GET(
   req: Request,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
-    const question = await CodingQuestion.findById(params.id);
+    const { id } = await context.params;
+    const question = await CodingQuestion.findById(id);
     
     if (!question) {
       return NextResponse.json(
@@ -33,23 +35,26 @@ export async function GET(
 
 export async function PUT(
   req: Request,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
+    const { id } = await context.params;
     const body = await req.json();
-    
-    // Ensure difficulty matches exact Enum
-    if (body.difficulty) {
-       body.difficulty = body.difficulty.charAt(0).toUpperCase() + body.difficulty.slice(1).toLowerCase();
-       if (!['Easy', 'Medium', 'Hard'].includes(body.difficulty)) {
-           body.difficulty = 'Medium'; // Fallback
-       }
+
+    const validation = validateCodingQuestion(body);
+    if (!validation.valid) {
+      return NextResponse.json(
+        { error: 'Invalid coding question', issues: validation.issues },
+        { status: 400 }
+      );
     }
-    
+
+    const sanitized = validation.sanitized || sanitizeCodingQuestion(body);
+
     const updatedQuestion = await CodingQuestion.findByIdAndUpdate(
-      params.id,
-      body,
+      id,
+      sanitized,
       { new: true, runValidators: true }
     );
     
@@ -75,12 +80,13 @@ export async function PUT(
 
 export async function DELETE(
   req: Request,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
     
-    const deletedQuestion = await CodingQuestion.findByIdAndDelete(params.id);
+    const { id } = await context.params;
+    const deletedQuestion = await CodingQuestion.findByIdAndDelete(id);
     
     if (!deletedQuestion) {
       return NextResponse.json(

@@ -1,0 +1,36 @@
+import sys
+import json
+
+# --- IMPORTS & BUILDERS ---
+{{BUILDERS}}
+
+# --- USER CODE ---
+{{USER_CODE}}
+
+# --- EXECUTION ---
+def __main__():
+    try:
+        input_data = sys.stdin.read().strip()
+        if not input_data:
+            return
+        lines = input_data.split('\n')
+
+        # --- PARSERS ---
+{{PARSERS}}
+
+        # --- FUNCTION CALL ---
+        result = {{FUNCTION_CALL}}
+        
+        final_output = result
+
+        # --- SERIALIZERS ---
+{{SERIALIZERS}}
+
+        if final_output is not None:
+            # Print with no spaces to match JSON stringify style
+            print(json.dumps(final_output, separators=(',', ':')))
+    except Exception as e:
+        print("Error:", e, file=sys.stderr)
+
+if __name__ == '__main__':
+    __main__()

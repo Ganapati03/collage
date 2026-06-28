@@ -1,0 +1,35 @@
+const fs = require('fs');
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
+
+// --- EXECUTION ---
+function __main__() {
+  try {
+    const input = fs.readFileSync(0, 'utf-8').trim();
+    if (!input) return;
+    const lines = input.split('\n');
+
+    // --- PARSERS ---
+{{PARSERS}}
+
+    // --- FUNCTION CALL ---
+    const result = {{FUNCTION_CALL}};
+    
+    let finalOutput = result;
+
+    // --- SERIALIZERS ---
+{{SERIALIZERS}}
+
+    if (finalOutput !== undefined) {
+      console.log(JSON.stringify(finalOutput));
+    }
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+__main__();

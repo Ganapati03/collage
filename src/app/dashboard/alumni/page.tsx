@@ -1,15 +1,34 @@
 import { Card } from "@/components/ui/card";
 import { PenTool, Briefcase } from "lucide-react";
 import { PostJobForm, PostBlogForm } from "@/features/dashboard";
+import { cookies } from "next/headers";
+import { decrypt } from "@/lib/auth";
+import connectDB from "@/lib/db";
+import User from "@/models/User";
 
-export default function AlumniDashboardPage() {
+export default async function AlumniDashboardPage() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get('session')?.value;
+  let userName = "Alumni";
+
+  if (sessionCookie) {
+      const payload = await decrypt(sessionCookie);
+      if (payload?.userId) {
+          await connectDB();
+          const user = await User.findById(payload.userId);
+          if (user) {
+              userName = user.name.split(' ')[0]; // Use first name
+          }
+      }
+  }
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       
       {/* Welcome Banner */}
       <div className="bg-white p-8 rounded-2xl border border-zinc-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Welcome back, Sarah! 👋</h1>
+          <h1 className="text-2xl font-bold text-zinc-900">Welcome back, {userName}! 👋</h1>
           <p className="text-zinc-500 mt-2">Thank you for contributing to the Atria Placement Community.</p>
         </div>
       </div>

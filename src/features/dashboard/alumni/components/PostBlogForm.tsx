@@ -1,17 +1,37 @@
 "use client";
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
 
 export const PostBlogForm = () => {
   const { register, handleSubmit, reset } = useForm();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const onSubmit = (data: any) => {
-    console.log("Blog Posted:", data);
-    alert("Blog published successfully!");
-    reset();
+  const onSubmit = async (data: any) => {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/alumni/blogs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      
+      if (res.ok) {
+        alert("Blog published successfully!");
+        reset();
+      } else {
+        alert("Failed to publish blog.");
+      }
+    } catch (error) {
+      console.error("Failed to publish blog:", error);
+      alert("An error occurred.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -37,8 +57,8 @@ export const PostBlogForm = () => {
           className="flex min-h-[200px] w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         />
       </div>
-      <Button type="submit" className="w-full bg-rose-600 hover:bg-rose-700 text-white">
-        Publish Blog
+      <Button type="submit" disabled={isSubmitting} className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+        {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : "Publish Blog"}
       </Button>
     </form>
   );

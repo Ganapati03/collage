@@ -3,6 +3,7 @@ import connectDB from '@/lib/db';
 import CodingQuestion from '@/models/CodingQuestion';
 import CodingSubmission from '@/models/CodingSubmission';
 import { verifyAuth } from '@/lib/auth';
+import { validateCodingQuestion, sanitizeCodingQuestion } from '@/services/judge/validate-problem';
 
 export async function GET() {
   try {
@@ -46,16 +47,17 @@ export async function POST(req: Request) {
   try {
     await connectDB();
     const body = await req.json();
-    
-    // Ensure difficulty matches exact Enum
-    if (body.difficulty) {
-       body.difficulty = body.difficulty.charAt(0).toUpperCase() + body.difficulty.slice(1).toLowerCase();
-       if (!['Easy', 'Medium', 'Hard'].includes(body.difficulty)) {
-           body.difficulty = 'Medium'; // Fallback
-       }
+
+    const validation = validateCodingQuestion(body);
+    if (!validation.valid) {
+      return NextResponse.json(
+        { error: 'Invalid coding question', issues: validation.issues },
+        { status: 400 }
+      );
     }
-    
-    const newQuestion = await CodingQuestion.create(body);
+
+    const sanitized = validation.sanitized || sanitizeCodingQuestion(body);
+    const newQuestion = await CodingQuestion.create(sanitized);
     
     return NextResponse.json({
       ...newQuestion.toObject(),

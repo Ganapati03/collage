@@ -24,6 +24,8 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [validationIssues, setValidationIssues] = useState<{ field: string; message: string }[]>([]);
 
   const [formData, setFormData] = useState({
     title: initialData?.title || "",
@@ -36,7 +38,18 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
     constraints: initialData?.constraints || "",
     sampleInput: initialData?.sampleInput || "",
     sampleOutput: initialData?.sampleOutput || "",
+    executionMode: initialData?.executionMode || "STDIN",
   });
+
+  const [metadata, setMetadata] = useState({
+    functionName: initialData?.metadata?.functionName || "",
+    returnType: initialData?.metadata?.returnType || "",
+    parameters: initialData?.metadata?.parameters || []
+  });
+
+  const [hiddenTestCases, setHiddenTestCases] = useState<TestCase[]>(
+    initialData?.hiddenTestCases?.length > 0 ? initialData.hiddenTestCases : []
+  );
 
   const [testCases, setTestCases] = useState<TestCase[]>(
     initialData?.testCases?.length > 0 ? initialData.testCases : [{ input: "", output: "" }]
@@ -63,6 +76,7 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          title: formData.title,
           difficulty: formData.difficulty,
           topics: formData.topics
         }),
@@ -76,7 +90,7 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
       setFormData({
         title: data.title || "",
         difficulty: data.difficulty || formData.difficulty,
-        topics: data.topics || formData.topics,
+        topics: Array.isArray(data.topics) ? data.topics.join(", ") : (data.topics || formData.topics),
         acceptance: formData.acceptance, // Keep user's acceptance or default
         description: data.description || "",
         inputFormat: data.inputFormat || "",
@@ -84,10 +98,33 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
         constraints: data.constraints || "",
         sampleInput: data.sampleInput || "",
         sampleOutput: data.sampleOutput || "",
+        executionMode: data.executionMode || formData.executionMode || "STDIN",
       });
+
+      if (data.metadata) {
+        setMetadata({
+          functionName: data.metadata.functionName || "",
+          returnType: data.metadata.returnType || "",
+          parameters: data.metadata.parameters || []
+        });
+      }
 
       if (data.testCases && Array.isArray(data.testCases) && data.testCases.length > 0) {
         setTestCases(data.testCases);
+      }
+
+      if (data.hiddenTestCases && Array.isArray(data.hiddenTestCases)) {
+        setHiddenTestCases(data.hiddenTestCases);
+      }
+
+      if (data._validation && !data._validation.valid) {
+        setValidationIssues(data._validation.issues || []);
+        alert(
+          'AI generated a draft but some validation issues were found. Please review test case format before saving.\n\n' +
+            (data._validation.issues || []).map((i: any) => `- ${i.message}`).join('\n')
+        );
+      } else {
+        setValidationIssues([]);
       }
       
     } catch (error: any) {
@@ -98,14 +135,56 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
     }
   };
 
+  const handleValidate = async () => {
+    setIsValidating(true);
+    setValidationIssues([]);
+    try {
+      const payload = {
+        ...formData,
+        topics: Array.isArray(formData.topics) 
+          ? formData.topics 
+          : (formData.topics || "").split(",").map((t: string) => t.trim()).filter(Boolean),
+        testCases: testCases.filter(tc => tc.input.trim() !== "" && tc.output.trim() !== ""),
+        hiddenTestCases: hiddenTestCases.filter(tc => tc.input.trim() !== "" && tc.output.trim() !== ""),
+        metadata: formData.executionMode === "FUNCTION" ? metadata : undefined
+      };
+
+      const res = await fetch("/api/officer/coding-questions/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (data.valid) {
+        setValidationIssues([]);
+        alert("Validation passed! Test case format and execution wrappers are compatible with the judge system.");
+      } else {
+        setValidationIssues(data.issues || []);
+        alert(
+          "Validation failed:\n\n" +
+            (data.issues || []).map((i: any) => `- ${i.message}`).join("\n")
+        );
+      }
+    } catch (error: any) {
+      alert(error.message || "Validation request failed");
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     const payload = {
       ...formData,
-      topics: formData.topics.split(",").map((t: string) => t.trim()).filter(Boolean),
+      topics: Array.isArray(formData.topics) 
+        ? formData.topics 
+        : (formData.topics || "").split(",").map((t: string) => t.trim()).filter(Boolean),
       testCases: testCases.filter(tc => tc.input.trim() !== "" && tc.output.trim() !== ""),
+      hiddenTestCases: hiddenTestCases.filter(tc => tc.input.trim() !== "" && tc.output.trim() !== ""),
+      metadata: formData.executionMode === "FUNCTION" ? metadata : undefined
     };
 
     try {
@@ -151,18 +230,34 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
           </div>
         </div>
         {!isEdit && (
-          <Button 
-            onClick={handleGenerateWithAI} 
-            disabled={isGenerating}
-            className="bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20"
-          >
-            {isGenerating ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Sparkles className="w-4 h-4 mr-2" />
-            )}
-            {isGenerating ? "Generating..." : "Generate with AI"}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={handleValidate}
+              disabled={isValidating}
+              variant="outline"
+              className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            >
+              {isValidating ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              {isValidating ? "Validating..." : "Validate Problem"}
+            </Button>
+            <Button 
+              onClick={handleGenerateWithAI} 
+              disabled={isGenerating}
+              className="bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20"
+            >
+              {isGenerating ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4 mr-2" />
+              )}
+              {isGenerating ? "Generating..." : "Generate with AI"}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -285,6 +380,105 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
           </div>
         </Card>
 
+        <Card className="p-6 bg-white border-zinc-200 shadow-sm space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <h3 className="text-xl font-bold text-zinc-900">Execution Configuration</h3>
+              <p className="text-zinc-500 text-sm mt-1">Configure how the code will be executed</p>
+            </div>
+            <div className="w-48">
+              <Select 
+                value={formData.executionMode} 
+                onValueChange={(val) => setFormData({ ...formData, executionMode: val })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Execution Mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="STDIN">Standard I/O (Main)</SelectItem>
+                  <SelectItem value="FUNCTION">Function Signature (LeetCode Style)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {formData.executionMode === "FUNCTION" && (
+            <div className="space-y-6 pt-2 animate-in fade-in slide-in-from-top-2 duration-300">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label>Function Name</Label>
+                  <Input
+                    placeholder="e.g. twoSum"
+                    value={metadata.functionName}
+                    onChange={(e) => setMetadata({ ...metadata, functionName: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Return Type</Label>
+                  <Input
+                    placeholder="e.g. int[] or number[]"
+                    value={metadata.returnType}
+                    onChange={(e) => setMetadata({ ...metadata, returnType: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4 border rounded-lg p-4 bg-zinc-50/50">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">Parameters</Label>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setMetadata({ ...metadata, parameters: [...metadata.parameters, { name: "", type: "" }] })}
+                  >
+                    <Plus className="w-4 h-4 mr-2" /> Add Parameter
+                  </Button>
+                </div>
+                
+                {metadata.parameters.map((param: any, idx: number) => (
+                  <div key={idx} className="flex items-center gap-4">
+                    <Input 
+                      placeholder="Parameter Name (e.g. nums)" 
+                      value={param.name}
+                      onChange={(e) => {
+                        const newParams = [...metadata.parameters];
+                        newParams[idx].name = e.target.value;
+                        setMetadata({ ...metadata, parameters: newParams });
+                      }}
+                    />
+                    <Input 
+                      placeholder="Parameter Type (e.g. int[])" 
+                      value={param.type}
+                      onChange={(e) => {
+                        const newParams = [...metadata.parameters];
+                        newParams[idx].type = e.target.value;
+                        setMetadata({ ...metadata, parameters: newParams });
+                      }}
+                    />
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      className="text-rose-500 shrink-0"
+                      onClick={() => {
+                        const newParams = [...metadata.parameters];
+                        newParams.splice(idx, 1);
+                        setMetadata({ ...metadata, parameters: newParams });
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+                {metadata.parameters.length === 0 && (
+                  <p className="text-zinc-500 text-sm italic">No parameters defined.</p>
+                )}
+              </div>
+            </div>
+          )}
+        </Card>
+
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-bold text-zinc-900">Execution Test Cases</h3>
@@ -293,6 +487,24 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
               Add Test Case
             </Button>
           </div>
+
+          {formData.executionMode === "FUNCTION" && (
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4 text-sm text-indigo-900">
+              <p className="font-semibold mb-1">FUNCTION mode test case format</p>
+              <p>Put <strong>one JSON value per line</strong> in Input — one line per function parameter.</p>
+              <p className="mt-1 font-mono text-xs">Example (twoSum): Input = [2,7,11,15] then 9 on next line · Output = [0,1]</p>
+              <p className="mt-1 text-indigo-700">Do not use Java/C++ code syntax in test cases. Use JSON only.</p>
+            </div>
+          )}
+
+          {validationIssues.length > 0 && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 space-y-1">
+              <p className="font-semibold">Validation issues</p>
+              {validationIssues.map((issue, i) => (
+                <p key={i}>• {issue.message}</p>
+              ))}
+            </div>
+          )}
           
           <div className="space-y-4">
             {testCases.map((tc, index) => (
@@ -335,6 +547,70 @@ export function CodingQuestionForm({ initialData, isEdit = false }: CodingQuesti
                 </div>
               </Card>
             ))}
+          </div>
+        </div>
+
+        <div className="space-y-4 mt-8">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-bold text-zinc-900">Hidden Test Cases (Used for Submission)</h3>
+            <Button type="button" variant="outline" onClick={() => setHiddenTestCases([...hiddenTestCases, { input: "", output: "" }])}>
+              <Plus className="w-4 h-4 mr-2" />
+              Add Hidden Case
+            </Button>
+          </div>
+          
+          <div className="space-y-4">
+            {hiddenTestCases.map((tc, index) => (
+              <Card key={index} className="p-4 bg-rose-50/30 border-rose-100">
+                <div className="flex justify-between items-center mb-3">
+                  <span className="font-semibold text-rose-700">Hidden Test Case #{index + 1}</span>
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="sm" 
+                    className="text-rose-500 hover:bg-rose-100 hover:text-rose-600"
+                    onClick={() => {
+                      const updated = [...hiddenTestCases];
+                      updated.splice(index, 1);
+                      setHiddenTestCases(updated);
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-rose-900">Input</Label>
+                    <Textarea 
+                      rows={2}
+                      className="font-mono text-sm border-rose-200 focus-visible:ring-rose-500"
+                      value={tc.input}
+                      onChange={(e) => {
+                        const updated = [...hiddenTestCases];
+                        updated[index].input = e.target.value;
+                        setHiddenTestCases(updated);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-rose-900">Output</Label>
+                    <Textarea 
+                      rows={2}
+                      className="font-mono text-sm border-rose-200 focus-visible:ring-rose-500"
+                      value={tc.output}
+                      onChange={(e) => {
+                        const updated = [...hiddenTestCases];
+                        updated[index].output = e.target.value;
+                        setHiddenTestCases(updated);
+                      }}
+                    />
+                  </div>
+                </div>
+              </Card>
+            ))}
+            {hiddenTestCases.length === 0 && (
+              <p className="text-zinc-500 text-sm italic">No hidden test cases added. Submissions will only use sample cases.</p>
+            )}
           </div>
         </div>
 

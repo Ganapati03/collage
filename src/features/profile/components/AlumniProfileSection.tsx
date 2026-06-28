@@ -11,42 +11,6 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useRouter } from 'next/navigation';
 
-// Mock API
-const mockAlumniProfileData = {
-    user: {
-        name: 'Sarah Jenkins',
-        email: 'sarah.j@alumni.edu',
-        role: 'alumni',
-        department: 'CSE',
-        graduationYear: '2021',
-        bio: 'Senior Software Engineer with 3+ years of experience building scalable web applications. Passionate about mentoring students and giving back to the community.',
-        phone: '+91 9876543210',
-        currentCompany: 'Google',
-        jobTitle: 'Software Engineer III',
-        yearsOfExperience: '3',
-        skills: ['React', 'TypeScript', 'Node.js', 'Go', 'AWS'],
-        githubLink: 'https://github.com/sarahj',
-        linkedinLink: 'https://linkedin.com/in/sarahj',
-        profilePicture: '',
-        availableForMentorship: true
-    }
-};
-
-const api = {
-    get: async () => {
-        await new Promise(r => setTimeout(r, 600));
-        return { data: mockAlumniProfileData };
-    },
-    post: async (url: string, data: any) => {
-        await new Promise(r => setTimeout(r, 800));
-        return { data: { success: true, url: 'https://mock-url.com/file' } };
-    },
-    put: async (url: string, data: any) => {
-        await new Promise(r => setTimeout(r, 800));
-        return { data: { success: true } };
-    }
-};
-
 interface AlumniProfileSectionProps {
   onBack?: () => void;
 }
@@ -84,29 +48,32 @@ export function AlumniProfileSection({ onBack }: AlumniProfileSectionProps) {
 
     const fetchProfile = async () => {
         try {
-            const profileRes = await api.get();
-            const userData = profileRes.data.user;
-            
-            const fetchedProfile = {
-                name: userData.name || '',
-                email: userData.email || '',
-                role: userData.role || '',
-                department: userData.department || '',
-                graduationYear: userData.graduationYear || '',
-                bio: userData.bio || '',
-                phone: userData.phone || '',
-                currentCompany: userData.currentCompany || '',
-                jobTitle: userData.jobTitle || '',
-                yearsOfExperience: userData.yearsOfExperience || '',
-                skills: userData.skills || [],
-                githubLink: userData.githubLink || '',
-                linkedinLink: userData.linkedinLink || '',
-                profilePicture: userData.profilePicture || '',
-                availableForMentorship: userData.availableForMentorship || false
-            };
-            
-            setProfile(fetchedProfile);
-            setFormData(fetchedProfile);
+            const res = await fetch('/api/alumni/profile');
+            if (res.ok) {
+                const data = await res.json();
+                const userData = data.user;
+                
+                const fetchedProfile = {
+                    name: userData.name || '',
+                    email: userData.email || '',
+                    role: userData.role || '',
+                    department: userData.department || '',
+                    graduationYear: userData.graduationYear || '',
+                    bio: userData.bio || '',
+                    phone: userData.phone || '',
+                    currentCompany: userData.currentCompany || '',
+                    jobTitle: userData.jobTitle || '',
+                    yearsOfExperience: userData.yearsOfExperience || '',
+                    skills: userData.skills || [],
+                    githubLink: userData.githubLink || '',
+                    linkedinLink: userData.linkedinLink || '',
+                    profilePicture: userData.profilePicture || '',
+                    availableForMentorship: userData.availableForMentorship || false
+                };
+                
+                setProfile(fetchedProfile);
+                setFormData(fetchedProfile);
+            }
         } catch (error) {
             console.error("Failed to fetch profile", error);
         } finally {
@@ -142,12 +109,21 @@ export function AlumniProfileSection({ onBack }: AlumniProfileSectionProps) {
         const file = event.target.files?.[0];
         if (file) {
             try {
-                const formDataPayload = new FormData();
-                formDataPayload.append('image', file);
+                const uploadData = new FormData();
+                uploadData.append('image', file);
                 
-                const res = await api.post('/upload/profile-picture', formDataPayload);
-                if (res.data.success) {
-                     setFormData(prev => ({ ...prev, profilePicture: res.data.url }));
+                const res = await fetch('/api/upload/profile-picture', {
+                    method: 'POST',
+                    body: uploadData
+                });
+                
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success) {
+                        setFormData(prev => ({ ...prev, profilePicture: data.url }));
+                    }
+                } else {
+                    alert('Failed to upload image');
                 }
             } catch (error) {
                 console.error('Failed to upload image:', error);
@@ -159,9 +135,17 @@ export function AlumniProfileSection({ onBack }: AlumniProfileSectionProps) {
     const handleSave = async () => {
         setSaving(true);
         try {
-            await api.put('/alumni/profile', formData);
-            setProfile(prev => ({ ...prev, ...formData }));
-            alert('Profile Updated Successfully!');
+            const res = await fetch('/api/alumni/profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+            if (res.ok) {
+                setProfile(prev => ({ ...prev, ...formData }));
+                alert('Profile Updated Successfully!');
+            } else {
+                alert('Failed to update profile');
+            }
         } catch (error) {
             console.error("Failed to update profile", error);
             alert('Failed to update profile');
@@ -306,6 +290,16 @@ export function AlumniProfileSection({ onBack }: AlumniProfileSectionProps) {
                                             value={formData.name} 
                                             onChange={handleInputChange}
                                             className="bg-zinc-50 border-zinc-200 focus-visible:ring-rose-500 rounded-xl" 
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="email" className="text-zinc-700 font-medium">Email Address</Label>
+                                        <Input 
+                                            id="email" 
+                                            name="email" 
+                                            value={formData.email} 
+                                            disabled
+                                            className="bg-zinc-100 text-zinc-500 border-zinc-200 rounded-xl cursor-not-allowed" 
                                         />
                                     </div>
                                     <div className="space-y-2">

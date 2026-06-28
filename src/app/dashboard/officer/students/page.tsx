@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Users, Mail, Clock, Search, MoreVertical, FileText, Bot, BrainCircuit, Send } from "lucide-react";
+import { Users, Mail, Clock, Search, MoreVertical, BookOpen, MapPin, Send, Briefcase } from "lucide-react";
 import { SendEmailModal } from "@/components/ui/SendEmailModal";
 
-export default function RegisteredStudentsPage() {
+export default function StudentManagementPage() {
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [debugData, setDebugData] = useState<any>(null);
   
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -33,7 +32,8 @@ export default function RegisteredStudentsPage() {
 
   const filteredStudents = students.filter(student => 
     (student.name?.toLowerCase() || "").includes(searchQuery.toLowerCase()) || 
-    (student.email?.toLowerCase() || "").includes(searchQuery.toLowerCase())
+    (student.email?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+    (student.profile?.department?.toLowerCase() || "").includes(searchQuery.toLowerCase())
   );
 
   const toggleSelectAll = () => {
@@ -74,8 +74,8 @@ export default function RegisteredStudentsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-8 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-rose-50 rounded-full blur-3xl opacity-50 -mr-20 -mt-20 pointer-events-none" />
           <div className="relative z-10">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Registered Students</h1>
-            <p className="text-slate-500 mt-2 text-base">View and manage all students currently registered on the platform.</p>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Student Database</h1>
+            <p className="text-slate-500 mt-2 text-base">View and manage all students registered for placements.</p>
           </div>
           
           <div className="relative z-10 w-full md:w-72">
@@ -115,7 +115,7 @@ export default function RegisteredStudentsPage() {
         {/* Stats Row */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center">
-            <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center mr-4">
+            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center mr-4">
               <Users className="w-6 h-6" />
             </div>
             <div>
@@ -125,28 +125,30 @@ export default function RegisteredStudentsPage() {
           </div>
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center">
             <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center mr-4">
-              <FileText className="w-6 h-6" />
+              <Briefcase className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500">Tests Taken</p>
-              <h3 className="text-2xl font-bold text-slate-900">--</h3>
+              <p className="text-sm font-medium text-slate-500">Placed</p>
+              <h3 className="text-2xl font-bold text-slate-900">
+                {students.filter(s => s.profile?.placementStatus === 'placed').length}
+              </h3>
             </div>
           </div>
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center">
             <div className="w-12 h-12 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center mr-4">
-              <Bot className="w-6 h-6" />
+              <BookOpen className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500">AI Interviews</p>
+              <p className="text-sm font-medium text-slate-500">Top Skills</p>
               <h3 className="text-2xl font-bold text-slate-900">--</h3>
             </div>
           </div>
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center">
             <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center mr-4">
-              <BrainCircuit className="w-6 h-6" />
+              <MapPin className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500">Avg. Aptitude</p>
+              <p className="text-sm font-medium text-slate-500">Locations</p>
               <h3 className="text-2xl font-bold text-slate-900">--</h3>
             </div>
           </div>
@@ -168,7 +170,7 @@ export default function RegisteredStudentsPage() {
                   </th>
                   <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Student Name</th>
                   <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Contact</th>
-                  <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Registration Date</th>
+                  <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department</th>
                   <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                   <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Actions</th>
                 </tr>
@@ -176,14 +178,14 @@ export default function RegisteredStudentsPage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="py-20 text-center">
+                    <td colSpan={6} className="py-20 text-center">
                       <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-rose-600"></div>
                       <p className="mt-2 text-sm text-slate-500">Loading students...</p>
                     </td>
                   </tr>
                 ) : filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-20 text-center text-slate-500">
+                    <td colSpan={6} className="py-20 text-center text-slate-500">
                       <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                       <p className="text-lg font-medium text-slate-900">No students found</p>
                       <p className="text-sm">Try adjusting your search query.</p>
@@ -202,7 +204,7 @@ export default function RegisteredStudentsPage() {
                       </td>
                       <td className="py-4 px-6">
                         <div className="flex items-center">
-                          <div className="h-10 w-10 flex-shrink-0 bg-rose-100 rounded-full flex items-center justify-center font-bold text-rose-700">
+                          <div className="h-10 w-10 flex-shrink-0 bg-indigo-100 rounded-full flex items-center justify-center font-bold text-indigo-700">
                             {(student.name || "U").charAt(0).toUpperCase()}
                           </div>
                           <div className="ml-4">
@@ -220,19 +222,21 @@ export default function RegisteredStudentsPage() {
                         </div>
                       </td>
                       <td className="py-4 px-6">
-                        <div className="flex items-center text-sm text-slate-600">
-                          <Clock className="w-4 h-4 mr-2 text-slate-400" />
-                          {new Date(student.createdAt).toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          })}
+                        <div className="flex flex-col text-sm text-slate-600">
+                          <span className="font-medium text-slate-800">{student.profile?.department || 'N/A'}</span>
+                          <span className="text-xs text-slate-400">{student.profile?.year || 'Unknown Year'}</span>
                         </div>
                       </td>
                       <td className="py-4 px-6">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                          Active
-                        </span>
+                        {student.profile?.placementStatus === 'placed' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                            Placed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
+                            Unplaced
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-6 text-right">
                         <div className="flex items-center justify-end gap-2">
@@ -258,7 +262,6 @@ export default function RegisteredStudentsPage() {
             </table>
           </div>
         </div>
-        
         
       </div>
 

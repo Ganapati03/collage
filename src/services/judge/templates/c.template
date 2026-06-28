@@ -1,0 +1,38 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
+
+// --- EXECUTION ---
+int main() {
+    char line[1024];
+    char* lines[100];
+    int line_count = 0;
+    
+    while (fgets(line, sizeof(line), stdin)) {
+        if (line[0] == '\n' || line[0] == '\0') continue;
+        line[strcspn(line, "\r\n")] = 0; // trim newline
+        lines[line_count] = strdup(line);
+        line_count++;
+    }
+    
+    if (line_count == 0) return 0;
+
+    // --- PARSERS ---
+{{PARSERS}}
+
+    // --- FUNCTION CALL ---
+    // Assuming return type matches and it's printed. Wait, C needs a specific print format.
+    // For now, C function mode primitive support:
+    int result = {{FUNCTION_CALL}};
+    
+    // --- SERIALIZERS ---
+{{SERIALIZERS}}
+
+    return 0;
+}

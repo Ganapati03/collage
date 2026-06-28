@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import MockTest from '@/models/MockTest';
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     await connectDB();
-    const test = await MockTest.findById(params.id);
+    const { id } = await context.params;
+    const test = await MockTest.findById(id);
     
     if (!test) {
       return NextResponse.json({ error: 'Mock Test not found' }, { status: 404 });
@@ -24,10 +25,11 @@ export async function GET(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     await connectDB();
-    const test = await MockTest.findByIdAndDelete(params.id);
+    const { id } = await context.params;
+    const test = await MockTest.findByIdAndDelete(id);
     
     if (!test) {
       return NextResponse.json({ error: 'Mock Test not found' }, { status: 404 });

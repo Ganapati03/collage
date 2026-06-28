@@ -1,0 +1,38 @@
+import java.util.*;
+import java.io.*;
+
+// --- EXECUTION ---
+public class Main {
+    public static void main(String[] args) {
+        try {
+            byte[] bytes = System.in.readAllBytes();
+            String input = new String(bytes).trim();
+            if (input.isEmpty()) return;
+            String[] rawLines = input.split("\\r?\\n");
+            List<String> lines = new ArrayList<>();
+            for (String l : rawLines) {
+                if (!l.trim().isEmpty()) lines.add(l.trim());
+            }
+            if (lines.isEmpty()) return;
+
+            // --- PARSERS ---
+{{PARSERS}}
+
+            // --- FUNCTION CALL ---
+            Solution solution = new Solution();
+            var result = solution.{{FUNCTION_CALL}};
+            
+            // --- SERIALIZERS ---
+{{SERIALIZERS}}
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+// --- BUILDERS ---
+{{BUILDERS}}
+
+// --- USER CODE ---
+{{USER_CODE}}
